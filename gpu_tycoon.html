@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPU Tycoon - Construa seu Império de Placas de Vídeo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: #1a1a2e;
+        }
+
+        #game-container {
+            display: flex;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #canvas-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #ui-panel {
+            width: 400px;
+            background: linear-gradient(135deg, #16213e 0%, #1a1a2e 100%);
+            color: #fff;
+            padding: 20px;
+            overflow-y: auto;
+            border-left: 2px solid #0f3460;
+        }
+
+        .panel-section {
+            margin-bottom: 25px;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+
+        h2 {
+            color: #e94560;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+            border-bottom: 2px solid #e94560;
+            padding-bottom: 8px;
+        }
+
+        h3 {
+            color: #0f3460;
+            background: #e94560;
+            padding: 8px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 8px 0;
+            padding: 5px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 5px;
+        }
+
+        .stat-value {
+            color: #4ecca3;
+            font-weight: bold;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            margin: 5px 0;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            text-transform: uppercase;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #e94560, #0f3460);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(233, 69, 96, 0.4);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #4ecca3, #16213e);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(78, 204, 163, 0.4);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .design-option {
+            display: flex;
+            align-items: center;
+            margin: 10px 0;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 5px;
+        }
+
+        .design-option input[type="color"] {
+            width: 50px;
+            height: 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .design-option label {
+            margin-left: 10px;
+            flex: 1;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #e94560, #4ecca3);
+            transition: width 0.3s;
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(135deg, #e94560, #0f3460);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+            animation: slideDown 0.5s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateX(-50%) translateY(-50px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(-50%) translateY(0);
+            }
+        }
+
+        .employee-count {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .level-indicator {
+            background: #e94560;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+        }
+
+        select {
+            width: 100%;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 5px;
+            border: none;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            cursor: pointer;
+        }
+
+        select option {
+            background: #16213e;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="canvas-container"></div>
+        <div id="ui-panel">
+            <div class="panel-section">
+                <h2>🏢 Empresa</h2>
+                <div class="stat-row">
+                    <span>Nível:</span>
+                    <span class="stat-value" id="company-level">1</span>
+                </div>
+                <div class="stat-row">
+                    <span>Dinheiro:</span>
+                    <span class="stat-value" id="money">$10,000</span>
+                </div>
+                <div class="stat-row">
+                    <span>Reputação:</span>
+                    <span class="stat-value" id="reputation">0</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="xp-bar" style="width: 0%"></div>
+                </div>
+                <div class="stat-row">
+                    <span>XP:</span>
+                    <span class="stat-value" id="xp">0/100</span>
+                </div>
+            </div>
+
+            <div class="panel-section">
+                <h2>🎨 Design da GPU</h2>
+                <div class="design-option">
+                    <input type="color" id="gpu-color" value="#ff0000">
+                    <label>Cor Principal</label>
+                </div>
+                <div class="design-option">
+                    <input type="color" id="accent-color" value="#00ff00">
+                    <label>Cor de Destaque</label>
+                </div>
+                <select id="fan-design">
+                    <option value="single">Ventoinha Única</option>
+                    <option value="dual">Dupla Ventoinha</option>
+                    <option value="triple">Tripla Ventoinha</option>
+                </select>
+                <button class="btn-primary" onclick="applyDesign()">Aplicar Design</button>
+            </div>
+
+            <div class="panel-section">
+                <h2>👥 Funcionários</h2>
+                <div class="stat-row">
+                    <span>Engenheiros:</span>
+                    <span class="stat-value" id="engineers">0</span>
+                </div>
+                <div class="stat-row">
+                    <span>Técnicos:</span>
+                    <span class="stat-value" id="technicians">0</span>
+                </div>
+                <div class="stat-row">
+                    <span>Marketing:</span>
+                    <span class="stat-value" id="marketing">0</span>
+                </div>
+                <button class="btn-secondary" onclick="hireEmployee('engineer')">Contratar Engenheiro ($500)</button>
+                <button class="btn-secondary" onclick="hireEmployee('technician')">Contratar Técnico ($300)</button>
+                <button class="btn-secondary" onclick="hireEmployee('marketing')">Contratar Marketing ($400)</button>
+            </div>
+
+            <div class="panel-section">
+                <h2>⚙️ Produção</h2>
+                <div class="stat-row">
+                    <span>GPUs Produzidas:</span>
+                    <span class="stat-value" id="gpus-produced">0</span>
+                </div>
+                <div class="stat-row">
+                    <span>GPUs Vendidas:</span>
+                    <span class="stat-value" id="gpus-sold">0</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="production-bar" style="width: 0%"></div>
+                </div>
+                <button class="btn-primary" id="produce-btn" onclick="startProduction()">Iniciar Produção</button>
+                <button class="btn-primary" id="sell-btn" onclick="sellGPUs()">Vender GPUs</button>
+            </div>
+
+            <div class="panel-section">
+                <h2>🚀 Pesquisa & Desenvolvimento</h2>
+                <select id="research-type">
+                    <option value="performance">Melhorar Performance (+10%)</option>
+                    <option value="efficiency">Melhorar Eficiência (-10% custo)</option>
+                    <option value="quality">Melhorar Qualidade (+5 reputação)</option>
+                </select>
+                <button class="btn-secondary" onclick="startResearch()">Pesquisar ($1000)</button>
+            </div>
+
+            <div class="panel-section">
+                <h2>📊 Estatísticas da GPU</h2>
+                <div class="stat-row">
+                    <span>Performance:</span>
+                    <span class="stat-value" id="gpu-performance">100</span>
+                </div>
+                <div class="stat-row">
+                    <span>Custo de Produção:</span>
+                    <span class="stat-value" id="production-cost">$200</span>
+                </div>
+                <div class="stat-row">
+                    <span>Preço de Venda:</span>
+                    <span class="stat-value" id="sale-price">$400</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Game State
+        const gameState = {
+            money: 10000,
+            reputation: 0,
+            level: 1,
+            xp: 0,
+            xpToNextLevel: 100,
+            engineers: 0,
+            technicians: 0,
+            marketing: 0,
+            gpusProduced: 0,
+            gpusSold: 0,
+            gpuInventory: 0,
+            productionProgress: 0,
+            isProducing: false,
+            gpuPerformance: 100,
+            productionCost: 200,
+            salePrice: 400,
+            researchLevel: 1,
+            gpuColor: 0xff0000,
+            accentColor: 0x00ff00,
+            fanDesign: 'single'
+        };
+
+        // Three.js Setup
+        let scene, camera, renderer, factory, employees = [];
+        let currentGPU = null;
+
+        function initThreeJS() {
+            const container = document.getElementById('canvas-container');
+            
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1a1a2e);
+            scene.fog = new THREE.Fog(0x1a1a2e, 50, 200);
+
+            camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(30, 25, 30);
+            camera.lookAt(0, 0, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(50, 50, 50);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 2048;
+            directionalLight.shadow.mapSize.height = 2048;
+            scene.add(directionalLight);
+
+            const pointLight1 = new THREE.PointLight(0xe94560, 0.5, 100);
+            pointLight1.position.set(-20, 10, -20);
+            scene.add(pointLight1);
+
+            const pointLight2 = new THREE.PointLight(0x4ecca3, 0.5, 100);
+            pointLight2.position.set(20, 10, 20);
+            scene.add(pointLight2);
+
+            // Create Factory Building
+            createFactory();
+
+            // Create Floor
+            const floorGeometry = new THREE.PlaneGeometry(100, 100);
+            const floorMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x2d2d44,
+                roughness: 0.8
+            });
+            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.y = -0.1;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Grid Helper
+            const gridHelper = new THREE.GridHelper(100, 10, 0x444466, 0x333355);
+            scene.add(gridHelper);
+
+            // Animation Loop
+            animate();
+
+            // Handle Resize
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function createFactory() {
+            factory = new THREE.Group();
+
+            // Main building
+            const buildingGeometry = new THREE.BoxGeometry(20, 15, 30);
+            const buildingMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x16213e,
+                roughness: 0.3,
+                metalness: 0.7
+            });
+            const building = new THREE.Mesh(buildingGeometry, buildingMaterial);
+            building.position.y = 7.5;
+            building.castShadow = true;
+            building.receiveShadow = true;
+            factory.add(building);
+
+            // Windows
+            const windowMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x4ecca3,
+                emissive: 0x4ecca3,
+                emissiveIntensity: 0.5,
+                transparent: true,
+                opacity: 0.7
+            });
+
+            for (let i = 0; i < 3; i++) {
+                for (let j = 0; j < 4; j++) {
+                    const windowGeo = new THREE.BoxGeometry(3, 2, 0.5);
+                    const windowMesh = new THREE.Mesh(windowGeo, windowMaterial);
+                    windowMesh.position.set(-8 + i * 4, 5 + j * 3, 15.1);
+                    factory.add(windowMesh);
+                    
+                    const windowMesh2 = new THREE.Mesh(windowGeo, windowMaterial);
+                    windowMesh2.position.set(-8 + i * 4, 5 + j * 3, -15.1);
+                    factory.add(windowMesh2);
+                }
+            }
+
+            // Roof details
+            const roofGeometry = new THREE.ConeGeometry(15, 5, 4);
+            const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x0f3460 });
+            const roof = new THREE.Mesh(roofGeometry, roofMaterial);
+            roof.position.y = 17.5;
+            roof.rotation.y = Math.PI / 4;
+            factory.add(roof);
+
+            // Entrance
+            const entranceGeometry = new THREE.BoxGeometry(6, 8, 2);
+            const entranceMaterial = new THREE.MeshStandardMaterial({ color: 0xe94560 });
+            const entrance = new THREE.Mesh(entranceGeometry, entranceMaterial);
+            entrance.position.set(0, 4, 15.5);
+            factory.add(entrance);
+
+            // Logo/Sign
+            const signGeometry = new THREE.BoxGeometry(8, 3, 1);
+            const signMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0xe94560,
+                emissive: 0xe94560,
+                emissiveIntensity: 0.3
+            });
+            const sign = new THREE.Mesh(signGeometry, signMaterial);
+            sign.position.set(0, 12, 15.6);
+            factory.add(sign);
+
+            scene.add(factory);
+        }
+
+        function createEmployee(type, position) {
+            const employeeGroup = new THREE.Group();
+
+            // Body
+            const bodyGeometry = new THREE.CapsuleGeometry(0.8, 2, 4, 8);
+            let color;
+            switch(type) {
+                case 'engineer': color = 0x4ecca3; break;
+                case 'technician': color = 0xe94560; break;
+                case 'marketing': color = 0xffd700; break;
+            }
+
+            const bodyMaterial = new THREE.MeshStandardMaterial({ color: color });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.castShadow = true;
+            employeeGroup.add(body);
+
+            // Head
+            const headGeometry = new THREE.SphereGeometry(0.6, 16, 16);
+            const headMaterial = new THREE.MeshStandardMaterial({ color: 0xffdbac });
+            const head = new THREE.Mesh(headGeometry, headMaterial);
+            head.position.y = 1.8;
+            head.castShadow = true;
+            employeeGroup.add(head);
+
+            employeeGroup.position.copy(position);
+            employeeGroup.userData = {
+                type: type,
+                targetPosition: position.clone(),
+                moveSpeed: 0.05 + Math.random() * 0.03
+            };
+
+            scene.add(employeeGroup);
+            employees.push(employeeGroup);
+
+            return employeeGroup;
+        }
+
+        function createGPUModel() {
+            if (currentGPU) {
+                scene.remove(currentGPU);
+            }
+
+            currentGPU = new THREE.Group();
+
+            // GPU Board
+            const boardGeometry = new THREE.BoxGeometry(8, 0.3, 3);
+            const boardMaterial = new THREE.MeshStandardMaterial({ 
+                color: gameState.gpuColor,
+                roughness: 0.3,
+                metalness: 0.8
+            });
+            const board = new THREE.Mesh(boardGeometry, boardMaterial);
+            board.castShadow = true;
+            currentGPU.add(board);
+
+            // Heatsink
+            const heatsinkGeometry = new THREE.BoxGeometry(7, 1.5, 2.5);
+            const heatsinkMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x333333,
+                roughness: 0.5,
+                metalness: 0.6
+            });
+            const heatsink = new THREE.Mesh(heatsinkGeometry, heatsinkMaterial);
+            heatsink.position.y = 1;
+            heatsink.castShadow = true;
+            currentGPU.add(heatsink);
+
+            // Fans
+            let fanCount = 1;
+            if (gameState.fanDesign === 'dual') fanCount = 2;
+            if (gameState.fanDesign === 'triple') fanCount = 3;
+
+            for (let i = 0; i < fanCount; i++) {
+                const fanGeometry = new THREE.CylinderGeometry(1.2, 1.2, 0.2, 32);
+                const fanMaterial = new THREE.MeshStandardMaterial({ 
+                    color: gameState.accentColor,
+                    emissive: gameState.accentColor,
+                    emissiveIntensity: 0.3
+                });
+                const fan = new THREE.Mesh(fanGeometry, fanMaterial);
+                fan.rotation.x = Math.PI / 2;
+                
+                const spacing = 7 / (fanCount + 1);
+                fan.position.set(-3.5 + spacing * (i + 1), 1.8, 0);
+                fan.userData = { isFan: true, rotationSpeed: 0.2 + Math.random() * 0.1 };
+                currentGPU.add(fan);
+            }
+
+            // LED strips
+            const ledGeometry = new THREE.BoxGeometry(7.5, 0.1, 0.2);
+            const ledMaterial = new THREE.MeshStandardMaterial({ 
+                color: gameState.accentColor,
+                emissive: gameState.accentColor,
+                emissiveIntensity: 0.8
+            });
+            const led = new THREE.Mesh(ledGeometry, ledMaterial);
+            led.position.set(0, 0.2, 1.5);
+            currentGPU.add(led);
+
+            currentGPU.position.set(0, 2, 0);
+            currentGPU.rotation.y = Math.PI / 6;
+            
+            scene.add(currentGPU);
+        }
+
+        function animateEmployees() {
+            const time = Date.now() * 0.001;
+
+            employees.forEach((employee, index) => {
+                const data = employee.userData;
+                
+                // Simple patrol movement
+                const offsetX = Math.sin(time + index) * 5;
+                const offsetZ = Math.cos(time * 0.7 + index * 0.5) * 5;
+                
+                const targetX = data.targetPosition.x + offsetX;
+                const targetZ = data.targetPosition.z + offsetZ;
+                
+                employee.position.x += (targetX - employee.position.x) * data.moveSpeed;
+                employee.position.z += (targetZ - employee.position.z) * data.moveSpeed;
+                
+                // Bobbing animation
+                employee.position.y = Math.sin(time * 2 + index) * 0.2;
+                
+                // Rotate to face movement direction
+                if (Math.abs(targetX - employee.position.x) > 0.1 || 
+                    Math.abs(targetZ - employee.position.z) > 0.1) {
+                    employee.rotation.y = Math.atan2(
+                        targetX - employee.position.x,
+                        targetZ - employee.position.z
+                    );
+                }
+            });
+        }
+
+        function animateGPU() {
+            if (currentGPU && gameState.isProducing) {
+                currentGPU.rotation.y += 0.02;
+                
+                // Animate fans
+                currentGPU.children.forEach(child => {
+                    if (child.userData.isFan) {
+                        child.rotation.z += child.userData.rotationSpeed;
+                    }
+                });
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            animateEmployees();
+            animateGPU();
+
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        // Game Functions
+        function updateUI() {
+            document.getElementById('company-level').textContent = gameState.level;
+            document.getElementById('money').textContent = `$${gameState.money.toLocaleString()}`;
+            document.getElementById('reputation').textContent = gameState.reputation;
+            document.getElementById('xp').textContent = `${Math.floor(gameState.xp)}/${gameState.xpToNextLevel}`;
+            document.getElementById('xp-bar').style.width = `${(gameState.xp / gameState.xpToNextLevel) * 100}%`;
+            
+            document.getElementById('engineers').textContent = gameState.engineers;
+            document.getElementById('technicians').textContent = gameState.technicians;
+            document.getElementById('marketing').textContent = gameState.marketing;
+            
+            document.getElementById('gpus-produced').textContent = gameState.gpusProduced;
+            document.getElementById('gpus-sold').textContent = gameState.gpusSold;
+            document.getElementById('production-bar').style.width = `${gameState.productionProgress}%`;
+            
+            document.getElementById('gpu-performance').textContent = Math.floor(gameState.gpuPerformance);
+            document.getElementById('production-cost').textContent = `$${Math.floor(gameState.productionCost)}`;
+            document.getElementById('sale-price').textContent = `$${Math.floor(gameState.salePrice)}`;
+
+            // Update button states
+            document.getElementById('produce-btn').disabled = gameState.isProducing || gameState.money < gameState.productionCost;
+            document.getElementById('sell-btn').disabled = gameState.gpuInventory <= 0;
+        }
+
+        function showNotification(message) {
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.textContent = message;
+            document.body.appendChild(notification);
+
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+
+        function addXP(amount) {
+            gameState.xp += amount;
+            if (gameState.xp >= gameState.xpToNextLevel) {
+                gameState.xp -= gameState.xpToNextLevel;
+                gameState.level++;
+                gameState.xpToNextLevel = Math.floor(gameState.xpToNextLevel * 1.5);
+                showNotification(`🎉 Nível Up! Agora você é nível ${gameState.level}!`);
+            }
+        }
+
+        function hireEmployee(type) {
+            const costs = {
+                engineer: 500,
+                technician: 300,
+                marketing: 400
+            };
+
+            if (gameState.money >= costs[type]) {
+                gameState.money -= costs[type];
+                gameState[type + 's']++;
+                
+                // Add employee to scene
+                const positions = [
+                    new THREE.Vector3(-15, 0, -10),
+                    new THREE.Vector3(-15, 0, 0),
+                    new THREE.Vector3(-15, 0, 10),
+                    new THREE.Vector3(15, 0, -10),
+                    new THREE.Vector3(15, 0, 0),
+                    new THREE.Vector3(15, 0, 10)
+                ];
+                
+                const position = positions[employees.length % positions.length];
+                createEmployee(type, position);
+                
+                showNotification(`${type.charAt(0).toUpperCase() + type.slice(1)} contratado!`);
+                updateUI();
+            } else {
+                showNotification('❌ Dinheiro insuficiente!');
+            }
+        }
+
+        function applyDesign() {
+            gameState.gpuColor = new THREE.Color(document.getElementById('gpu-color').value).getHex();
+            gameState.accentColor = new THREE.Color(document.getElementById('accent-color').value).getHex();
+            gameState.fanDesign = document.getElementById('fan-design').value;
+            
+            createGPUModel();
+            showNotification('🎨 Design aplicado com sucesso!');
+        }
+
+        function startProduction() {
+            if (gameState.isProducing) return;
+            if (gameState.money < gameState.productionCost) {
+                showNotification('❌ Dinheiro insuficiente para produção!');
+                return;
+            }
+
+            gameState.isProducing = true;
+            gameState.productionProgress = 0;
+            gameState.money -= gameState.productionCost;
+            
+            showNotification('⚙️ Produção iniciada!');
+            updateUI();
+
+            const productionInterval = setInterval(() => {
+                if (!gameState.isProducing) {
+                    clearInterval(productionInterval);
+                    return;
+                }
+
+                // Production speed based on employees
+                let productionSpeed = 0.5;
+                productionSpeed += gameState.engineers * 0.3;
+                productionSpeed += gameState.technicians * 0.2;
+                productionSpeed *= (1 + gameState.reputation * 0.01);
+
+                gameState.productionProgress += productionSpeed;
+
+                if (gameState.productionProgress >= 100) {
+                    gameState.productionProgress = 0;
+                    gameState.isProducing = false;
+                    gameState.gpusProduced++;
+                    gameState.gpuInventory++;
+                    addXP(10);
+                    showNotification('✅ GPU produzida com sucesso!');
+                }
+
+                updateUI();
+            }, 100);
+        }
+
+        function sellGPUs() {
+            if (gameState.gpuInventory <= 0) {
+                showNotification('❌ Sem GPUs para vender!');
+                return;
+            }
+
+            const soldCount = gameState.gpuInventory;
+            const revenue = soldCount * gameState.salePrice;
+            const reputationGain = Math.floor(soldCount * 0.5);
+            
+            gameState.money += revenue;
+            gameState.reputation += reputationGain;
+            gameState.gpusSold += soldCount;
+            gameState.gpuInventory = 0;
+            
+            addXP(soldCount * 5);
+            showNotification(`💰 Vendidas ${soldCount} GPUs por $${revenue.toLocaleString()}!`);
+            updateUI();
+        }
+
+        function startResearch() {
+            if (gameState.money < 1000) {
+                showNotification('❌ Dinheiro insuficiente para pesquisa!');
+                return;
+            }
+
+            const researchType = document.getElementById('research-type').value;
+            gameState.money -= 1000;
+
+            switch(researchType) {
+                case 'performance':
+                    gameState.gpuPerformance *= 1.1;
+                    gameState.salePrice *= 1.15;
+                    showNotification('🚀 Performance da GPU melhorada em 10%!');
+                    break;
+                case 'efficiency':
+                    gameState.productionCost *= 0.9;
+                    showNotification('⚡ Eficiência de produção melhorada em 10%!');
+                    break;
+                case 'quality':
+                    gameState.reputation += 5;
+                    showNotification('⭐ Qualidade melhorada! +5 Reputação!');
+                    break;
+            }
+
+            gameState.researchLevel++;
+            addXP(20);
+            updateUI();
+        }
+
+        // Initialize Game
+        window.onload = function() {
+            initThreeJS();
+            createGPUModel();
+            
+            // Create some initial employees for demonstration
+            setTimeout(() => {
+                createEmployee('engineer', new THREE.Vector3(-15, 0, -10));
+                createEmployee('technician', new THREE.Vector3(-15, 0, 0));
+                gameState.engineers = 1;
+                gameState.technicians = 1;
+                updateUI();
+            }, 1000);
+
+            updateUI();
+
+            // Auto-save every 30 seconds
+            setInterval(() => {
+                localStorage.setItem('gpuTycoonSave', JSON.stringify(gameState));
+                console.log('Game saved!');
+            }, 30000);
+
+            // Load save if exists
+            const savedGame = localStorage.getItem('gpuTycoonSave');
+            if (savedGame) {
+                try {
+                    const loaded = JSON.parse(savedGame);
+                    Object.assign(gameState, loaded);
+                    showNotification('💾 Jogo carregado com sucesso!');
+                    updateUI();
+                } catch (e) {
+                    console.error('Error loading save:', e);
+                }
+            }
+        };
+    </script>
+</body>
+</html>
